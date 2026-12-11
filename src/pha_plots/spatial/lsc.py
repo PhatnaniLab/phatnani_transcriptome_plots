@@ -2,14 +2,12 @@
 
 from __future__ import annotations
 
-from typing import Any, Mapping
+from typing import Any, cast
 
 import matplotlib.colors
+import numpy as np
 from matplotlib.axes import Axes
-from matplotlib.patches import (
-    PathPatch,
-    Patch
-)
+from matplotlib.patches import Patch, PathPatch
 
 from pha_plots.utils import get_svg_regions, normalize_colors
 
@@ -117,7 +115,7 @@ def draw_spinal_cord(
     offset: tuple[float, float] = (0., 0.),
     patch_kwargs: dict[str, Any] | None = None,
     nan_color: str = 'lightgray',
-    is_sig: list[bool] | None = None,
+    is_sig: dict[str, bool] | None = None,
     sig_annotation_kwargs: dict[str, Any] | None = None,
     sig_locations: dict[str, list[tuple[float, float]]] | None = None,
     sig_annotation_char: str = '*'
@@ -152,7 +150,8 @@ def draw_spinal_cord(
         :class:`~matplotlib.patches.PathPatch` for every region patch.
         Merged on top of the defaults ``{'edgecolor': 'black', 'linewidth': 0.5}``.
     :type patch_kwargs: dict[str, Any] or None
-    :param nan_color: Fill color used for regions absent from *values*.
+    :param nan_color: Fill color used for regions absent from *values* or whose
+        value is ``None`` or ``NaN``.
     :type nan_color: str
     :param is_sig: Mapping of region id to a boolean significance flag. Truthy
         entries trigger an annotation at each location listed in *sig_locations*
@@ -175,23 +174,26 @@ def draw_spinal_cord(
         :class:`~matplotlib.patches.Patch` objects added for that region.
     :rtype: dict[str, list[matplotlib.patches.Patch]]
     """
-
-    if values is not None:
-        colors = {
-            k: normalize_colors(v, cmap, vmin, vmax)
-            for k, v in values.items()
-        }
+    if values:
+        # Normalize all regions together so they share one color scale.
+        # A list input always yields a list of colors.
+        colors = dict(zip(
+            values.keys(),
+            cast(list[Any], normalize_colors(
+                list(values.values()), cmap, vmin, vmax, nan_color=nan_color
+            ))
+        ))
     else:
         colors = None
 
-    _patch_kwargs = {
+    _patch_kwargs: dict[str, Any] = {
         'edgecolor': 'black',
         'linewidth': 0.5
     }
     if patch_kwargs is not None:
         _patch_kwargs.update(patch_kwargs)
 
-    _sig_annotation_kwargs = {
+    _sig_annotation_kwargs: dict[str, Any] = {
         'size': 6,
         'ha': 'center',
         'va': 'center'
@@ -204,8 +206,7 @@ def draw_spinal_cord(
         _sig_locations.update(sig_locations)
 
     svg_paths = get_svg_regions(SPINAL_SVG)
-    _patch_refs = {x: [] for x in svg_paths.keys()}
-
+    _patch_refs: dict[str, list[Patch]] = {x: [] for x in svg_paths.keys()}
 
     for region_id, paths in svg_paths.items():
         color = colors.get(region_id, nan_color) if colors else nan_color
@@ -213,9 +214,7 @@ def draw_spinal_cord(
         for path in paths:
             # Vertices are in normalized [0, 1] space from get_svg_regions;
             # scale/offset map them into plot coordinates.
-            path.vertices *= scale
-            path.vertices[:, 0] += offset[0]
-            path.vertices[:, 1] += offset[1]
+            path.vertices = np.asarray(path.vertices) * scale + np.asarray(offset)
 
             _patch_refs[region_id].append(
                 ax.add_patch(
@@ -226,7 +225,7 @@ def draw_spinal_cord(
                     )
                 )
             )
-        
+
     if is_sig is not None:
         for region_id, sig_bool in is_sig.items():
             if sig_bool and region_id in _sig_locations.keys():
@@ -235,10 +234,7 @@ def draw_spinal_cord(
                     # annotation coordinates so markers stay aligned with patches.
                     ax.annotate(
                         sig_annotation_char,
-                        tuple(
-                            x * scale + offset[i]
-                            for i, x in enumerate(loc)
-                        ),
+                        (loc[0] * scale + offset[0], loc[1] * scale + offset[1]),
                         **_sig_annotation_kwargs
                     )
 

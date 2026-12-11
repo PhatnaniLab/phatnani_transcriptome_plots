@@ -9,7 +9,7 @@ description = "Transcriptome visualisation utilities for PhatnaniLab"
 readme = "README.md"
 license = { file = "LICENSE" }
 authors = [{ name = "PhatnaniLab", email = "phatnanilab@example.com" }]
-requires-python = ">=3.9"
+requires-python = ">=3.10"
 keywords = ["transcriptomics", "bioinformatics", "rna-seq", "visualization"]
 classifiers = [
     "Development Status :: 3 - Alpha",
@@ -17,10 +17,10 @@ classifiers = [
     "License :: OSI Approved :: MIT License",
     "Operating System :: OS Independent",
     "Programming Language :: Python :: 3",
-    "Programming Language :: Python :: 3.9",
     "Programming Language :: Python :: 3.10",
     "Programming Language :: Python :: 3.11",
     "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
     "Topic :: Scientific/Engineering :: Bio-Informatics",
     "Topic :: Scientific/Engineering :: Visualization",
 ]
@@ -58,7 +58,7 @@ where = ["src"]
 [tool.setuptools_scm]
 version_scheme = "post-release"
 local_scheme = "dirty-tag"
-fallback_version = "0.1.0"
+fallback_version = "0.2.0"
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
@@ -78,7 +78,7 @@ exclude_lines = [
 [tool.ruff]
 src = ["src"]
 line-length = 99
-target-version = "py39"
+target-version = "py310"
 
 [tool.ruff.lint]
 select = ["E", "F", "W", "I", "UP", "ANN", "D"]

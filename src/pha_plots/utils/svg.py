@@ -32,11 +32,11 @@ def get_svg_regions(
     root = ET.fromstring(svg_string)
     ns = {'svg': 'http://www.w3.org/2000/svg'}
 
-    paths = root.findall(".//svg:path", ns)
+    path_elements = root.findall(".//svg:path", ns)
 
     region_paths: defaultdict[str, list[Path]] = defaultdict(list)
 
-    for path_el in paths:
+    for path_el in path_elements:
         region_id: str | None = path_el.attrib.get('id')
         d: str | None = path_el.attrib.get('d')
 
@@ -44,7 +44,7 @@ def get_svg_regions(
             path: Path = parse_path(d)
 
             if flip_y:
-                path.vertices[:, 1] = path.vertices[:, 1] * -1
+                path.vertices = np.asarray(path.vertices) * [1, -1]
 
             region_paths[region_id].append(path)
 
@@ -60,6 +60,6 @@ def get_svg_regions(
 
     for paths in region_paths.values():
         for path in paths:
-            path.vertices = (path.vertices - min_vert[None, :]) * scale
+            path.vertices = (np.asarray(path.vertices) - min_vert[None, :]) * scale
 
     return region_paths

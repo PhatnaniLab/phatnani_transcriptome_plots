@@ -47,7 +47,8 @@ def draw_colorbar(
     :type xycoords: str
     :param kwargs: Additional keyword arguments forwarded to
         :meth:`~matplotlib.figure.Figure.colorbar`, e.g. ``ticks``,
-        ``ticklocation``, ``format``, ``extend``.
+        ``ticklocation``, ``format``, ``extend``. Unless ``ticks`` is given,
+        ticks are placed at *vmin* and *vmax*.
 
     :returns: A ``(cbar, cax)`` tuple where *cbar* is the
         :class:`~matplotlib.colorbar.Colorbar` instance and *cax* is the
@@ -60,7 +61,7 @@ def draw_colorbar(
     }
     if xycoords not in _transforms:
         raise ValueError(f"xycoords must be 'data' or 'axes fraction', got {xycoords!r}")
-    cax = ax.inset_axes(list(xy), transform=_transforms[xycoords])
+    cax = ax.inset_axes(xy, transform=_transforms[xycoords])
 
     norm = matplotlib.colors.Normalize(vmin=vmin, vmax=vmax)
     sm = ScalarMappable(cmap=cmap, norm=norm)
@@ -69,6 +70,8 @@ def draw_colorbar(
     sm.set_array([])
 
     fig = ax.get_figure()
+    if fig is None:
+        raise ValueError("ax must belong to a figure")
     cbar = fig.colorbar(
         sm,
         cax=cax,
@@ -77,16 +80,18 @@ def draw_colorbar(
         **kwargs,
     )
 
-    cax.set_yticks(
-        *format_ticks([vmin, vmax]),
-        size=6
-    )
+    if 'ticks' not in kwargs:
+        # Default to end-point ticks on the colorbar's long axis.
+        _set_ticks = cax.set_xticks if orientation == 'horizontal' else cax.set_yticks
+        _set_ticks(*_format_ticks([vmin, vmax]), size=6)
 
     return cbar, cax
 
-def format_ticks(ticks):
+
+def _format_ticks(ticks: list[float]) -> tuple[list[float], list[str]]:
+    """Round ticks above 1000 down to whole thousands and label them ``'<n>k'``."""
     return [
-        int(t/1000) * 1000 if t > 1000 else t for t in ticks
+        int(t / 1000) * 1000 if t > 1000 else t for t in ticks
     ], [
-        f'{int(t/1000)}k' if t > 1000 else str(t) for t in ticks
+        f'{int(t / 1000)}k' if t > 1000 else str(t) for t in ticks
     ]

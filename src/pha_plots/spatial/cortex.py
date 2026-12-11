@@ -2,8 +2,8 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable
-from typing import Any
+from collections.abc import Callable, Sequence
+from typing import Any, cast
 
 import matplotlib.colors
 import numpy as np
@@ -16,7 +16,7 @@ from pha_plots.utils import normalize_colors
 
 def _draw_cortex_slice(
     ax: Axes,
-    colors: np.ndarray | list[np.ndarray] | None,
+    colors: Sequence[Any] | np.ndarray | None,
     offset: list[float] | None = None,
     scale: float = 1.0,
     y_int: float = 0.06,
@@ -94,7 +94,7 @@ def _draw_cortex_slice(
     if colors is None:
         colors = ['None'] * len(layer_widths)
 
-    _sig_annotation_kwargs = {
+    _sig_annotation_kwargs: dict[str, Any] = {
         'size': 6,
         'ha': 'center',
         'va': 'center'
@@ -103,18 +103,18 @@ def _draw_cortex_slice(
         _sig_annotation_kwargs.update(sig_annotation_kwargs)
 
     # Prepend 0 so cumsum gives the outer radius of each layer (outermost = sum of all widths).
-    layer_widths = np.concatenate(([0], np.asanyarray(layer_widths)))
+    _widths = np.concatenate(([0], np.asanyarray(layer_widths)))
     # Convert cumulative widths to fractional radii, then rescale into [y_int, 1-y_int²].
-    layer_heights = (np.sum(layer_widths) - np.cumsum(layer_widths[:-1])) / np.sum(layer_widths)
+    layer_heights = (np.sum(_widths) - np.cumsum(_widths[:-1])) / np.sum(_widths)
     layer_heights = (layer_heights + y_int) * (1 - y_int)
 
-    def _sideline(x: float) -> float:
+    def _sideline(x: np.ndarray) -> np.ndarray:
         # Linear right-edge clip: arcs are kept only where y >= this line.
         return side_slope * (x - x_int)
 
     def curve(
         arclen: float,
-        side_func: Callable[[float], float] = _sideline,
+        side_func: Callable[[np.ndarray], np.ndarray] = _sideline,
         xscale: float = 1.0,
     ) -> np.ndarray:
         # Combined x-compression: per-layer torque * global torque.
@@ -140,15 +140,15 @@ def _draw_cortex_slice(
         return plot_curve
 
     # Outer border drawn at radius 1 (the full unit arc), on top of all layers.
-    _patch_refs = [
-        ax.add_patch(Polygon(
-            curve(1),
-            facecolor='None',
-            edgecolor='black',
-            lw=0.5,
-            zorder=100
-        ))
-    ]
+    _border = Polygon(
+        curve(1),
+        facecolor='None',
+        edgecolor='black',
+        lw=0.5,
+        zorder=100
+    )
+    ax.add_patch(_border)
+    _patch_refs = [_border]
 
     for layer, (height, color, xs, sig) in enumerate(zip(
         layer_heights,
@@ -158,13 +158,13 @@ def _draw_cortex_slice(
     )):
         # Each layer is a filled polygon clipped to its outer arc radius.
         # zorder=layer means outer layers are drawn on top of inner ones.
-        _patch_refs.append(
-            ax.add_patch(Polygon(
-                curve(height, xscale=xs),
-                facecolor=color,
-                zorder=layer
-            ))
+        _layer_patch = Polygon(
+            curve(height, xscale=xs),
+            facecolor=color,
+            zorder=layer
         )
+        ax.add_patch(_layer_patch)
+        _patch_refs.append(_layer_patch)
 
         if add_lines:
             # Thin boundary line along the outer edge of this layer.
@@ -213,8 +213,9 @@ def draw_frontal_cortex(
 
     :param ax: Matplotlib axis on which to draw the patches.
     :type ax: matplotlib.axes.Axes
-    :param values: Per-layer numeric values mapped to colors via *cmap*. Pass ``None``
-        to render all layers with *nan_color*.
+    :param values: Per-layer numeric values mapped to colors via *cmap*. ``None`` or
+        ``NaN`` entries render with *nan_color*. Pass ``None`` instead of a list to
+        draw unfilled (transparent) layers.
     :type values: ArrayLike or None
     :param cmap: Colormap name or object used to map *values* to RGBA colors.
         Pass ``None`` when *values* is also ``None``.
@@ -245,10 +246,10 @@ def draw_frontal_cortex(
     :returns: List of Matplotlib patch objects added to *ax*.
     :rtype: list of matplotlib.patches.Polygon
     """
-
     return _draw_cortex_slice(
         ax,
-        normalize_colors(values, cmap, vmin, vmax, nan_color=nan_color),
+        # A list input (or None) yields a list of colors (or None).
+        cast('list[Any] | None', normalize_colors(values, cmap, vmin, vmax, nan_color=nan_color)),
         offset,
         scale=scale,
         add_lines=add_lines,
@@ -280,8 +281,9 @@ def draw_motor_cortex(
 
     :param ax: Matplotlib axis on which to draw the patches.
     :type ax: matplotlib.axes.Axes
-    :param values: Per-layer numeric values mapped to colors via *cmap*. Pass ``None``
-        to render all layers with *nan_color*.
+    :param values: Per-layer numeric values mapped to colors via *cmap*. ``None`` or
+        ``NaN`` entries render with *nan_color*. Pass ``None`` instead of a list to
+        draw unfilled (transparent) layers.
     :type values: ArrayLike or None
     :param cmap: Colormap name or object used to map *values* to RGBA colors.
         Pass ``None`` when *values* is also ``None``.
@@ -312,10 +314,10 @@ def draw_motor_cortex(
     :returns: List of Matplotlib patch objects added to *ax*.
     :rtype: list of matplotlib.patches.Polygon
     """
-
     return _draw_cortex_slice(
         ax,
-        normalize_colors(values, cmap, vmin, vmax, nan_color=nan_color),
+        # A list input (or None) yields a list of colors (or None).
+        cast('list[Any] | None', normalize_colors(values, cmap, vmin, vmax, nan_color=nan_color)),
         offset,
         scale=scale,
         add_lines=add_lines,

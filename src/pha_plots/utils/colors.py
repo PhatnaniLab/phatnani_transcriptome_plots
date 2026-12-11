@@ -1,5 +1,7 @@
 """Color normalization utilities for mapping numeric values to matplotlib colors."""
 
+from typing import Any
+
 import matplotlib.colors
 import matplotlib.pyplot as plt
 import numpy as np
@@ -8,12 +10,12 @@ from numpy.typing import ArrayLike
 
 def normalize_colors(
     x: ArrayLike | float | str | None,
-    cmap: str | matplotlib.colors.Colormap,
+    cmap: str | matplotlib.colors.Colormap | None,
     vmin: float | None = None,
     vmax: float | None = None,
     clip: bool = True,
     nan_color: str = 'lightgray'
-) -> np.ndarray | tuple[float, float, float, float] | None:
+) -> np.ndarray | tuple[float, float, float, float] | str | list[Any] | None:
     """
     Map numeric values to RGBA colors via *cmap*, with optional pass-through
     for pre-specified color strings.
@@ -33,7 +35,8 @@ def normalize_colors(
         unchanged; iterables may mix numeric values and pre-specified color strings.
     :type x: ArrayLike, float, str, or None
     :param cmap: Colormap name or object used for the numeric → RGBA mapping.
-    :type cmap: str or matplotlib.colors.Colormap
+        ``None`` uses matplotlib's default colormap.
+    :type cmap: str, matplotlib.colors.Colormap, or None
     :param vmin: Lower bound for normalization. Defaults to the data minimum.
     :type vmin: float or None
     :param vmax: Upper bound for normalization. Defaults to the data maximum.
@@ -49,7 +52,6 @@ def normalize_colors(
         or an RGBA ndarray/tuple for a scalar numeric input.
     :rtype: None, str, list, tuple[float, float, float, float], or numpy.ndarray
     """
-
     if x is None:
         return None
     elif isinstance(x, str):
@@ -65,9 +67,17 @@ def normalize_colors(
     _cmap.set_bad(nan_color)
 
     try:
-        return [
-            _cmap(_norm(v)) if not isinstance(v, str) else v
-            for v in x
-        ]
+        items = list(x)  # type: ignore[arg-type]
     except TypeError:
         return _cmap(_norm(x))
+
+    numeric = [v for v in items if not isinstance(v, str)]
+    if numeric and (vmin is None or vmax is None):
+        # Scale over all numeric entries up front; otherwise Normalize would
+        # autoscale on the first element alone and map every value to one color.
+        _norm.autoscale_None(np.ma.masked_invalid(np.asarray(numeric, dtype=float)))
+
+    return [
+        _cmap(_norm(v)) if not isinstance(v, str) else v
+        for v in items
+    ]

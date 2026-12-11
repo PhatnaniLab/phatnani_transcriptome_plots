@@ -204,6 +204,94 @@ plt.savefig("expression_figure.pdf", bbox_inches="tight")
 
 ![Summary of All Plots](https://github.com/PhatnaniLab/phatnani_transcriptome_plots/blob/main/img/ALL_PLOTS.png "All Tissue AAR Plots")
 
+
+### Visium spatial slides
+
+`plot_visium_slide` renders the tissue image from a Space Ranger output
+directory and optionally overlays a scatter of capture spots.  The
+`spaceranger_output_path` argument should be the root output folder — the
+function locates `outs/spatial/tissue_positions.csv`,
+`outs/spatial/scalefactors_json.json`, and the tissue image automatically.
+
+```python
+import matplotlib.pyplot as plt
+from pha_plots.spatial import plot_visium_slide
+
+fig, ax = plt.subplots(1, 2, figsize=(6, 3), dpi=150)
+
+plot_visium_slide(
+    ax[0],
+    spaceranger_output_path='./img',
+    add_spots=False
+)
+
+plot_visium_slide(
+    ax[1],
+    spaceranger_output_path='./img',
+    in_tissue=True,
+    spot_scale=2.0
+)
+```
+
+![Visium slide without and with spot overlay](https://github.com/PhatnaniLab/phatnani_transcriptome_plots/blob/main/img/VISIUM_NO_OVERLAY.png "Visium slide")
+
+
+Colour spots by a per-spot `pandas.Series` (indexed by spot coordinate) and add a
+colorbar:
+
+```python
+import pandas as pd
+import matplotlib.pyplot as plt
+from pha_plots.spatial import plot_visium_slide
+from pha_plots.utils import draw_colorbar
+
+expression = pd.Series(...)  # per-barcode values, indexed by spot coordinate
+
+fig, ax = plt.subplots(figsize=(5, 5))
+
+plot_visium_slide(
+    ax,
+    spaceranger_output_path='img',
+    c=expression,
+    cmap='viridis',
+    vmin=0, vmax=expression.max(),
+    alpha=0.8,
+)
+
+draw_colorbar(
+    ax,
+    xy=(0.82, 0.1, 0.04, 0.4),
+    xycoords='axes fraction',
+    cmap='viridis',
+    vmin=0, vmax=expression.max(),
+    label='Expression',
+)
+```
+
+Pass `in_tissue=True` to instead colour spots by their in-tissue flag (gray =
+outside, red = inside), which is useful for QC:
+
+```python
+plot_visium_slide(ax, spaceranger_output_path='img', in_tissue=True)
+```
+
+Pass `draw_center_grid=((row, col), angle)` to draw an orientation compass: a
+crosshair centred on that array position, with an arrow along one arm pointing
+`angle` degrees counter-clockwise from the array x-axis (increasing `array_col`,
+pointing right). The centre does not need to fall on a spot. Style it with
+`center_grid_kwargs`, which is passed to `draw_visium_center_grid`:
+
+```python
+plot_visium_slide(
+    ax,
+    spaceranger_output_path='img',
+    in_tissue=True,
+    draw_center_grid=((38, 64), 90),
+    center_grid_kwargs=dict(color='white', radius=12, lw=2),
+)
+```
+
+
 ## Development setup
 
 ```bash

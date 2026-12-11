@@ -6,6 +6,39 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-11
+
+### Added
+
+- `plot_visium_slide` — renders the tissue image from a Space Ranger output
+  directory with an optional spot overlay. Spots can be coloured by any
+  `scatter`-compatible `c`, by a `pandas.Series` indexed by
+  `(array_row, array_col)`, or by their in-tissue flag (`in_tissue=True`).
+  Spots without a colour value are drawn without a border.
+- `draw_center_grid` option on `plot_visium_slide`, and the underlying
+  `draw_visium_center_grid` — draws a crosshair compass at an array position
+  with an arrow along one arm at a given angle. Array coordinates are mapped
+  to pixels by an affine fit, so the compass follows the array's orientation
+  in the image. Styled via `center_grid_kwargs`.
+- `get_visium_positions` — loads `tissue_positions.csv` indexed by barcode.
+- `draw_colorbar` accepts `xycoords='axes fraction'` to position the colorbar
+  relative to the axes instead of in data coordinates.
+
+### Changed
+
+- Python 3.10 is now the minimum supported version (3.10–3.13); the package
+  already failed to import on 3.9.
+
+### Fixed
+
+- `normalize_colors` (and therefore `draw_frontal_cortex`, `draw_motor_cortex`
+  and `draw_spinal_cord`) mapped every value to the same color when `vmin` or
+  `vmax` was omitted; the color range now spans the data.
+- `draw_spinal_cord` normalized each region separately and ignored
+  `nan_color` for `NaN` values.
+- `draw_colorbar` placed its default end-point ticks on the y-axis of
+  horizontal colorbars, and overrode a user-supplied `ticks` argument.
+
 ## [0.1.0] - 2026-06-08
 
 ### Added
@@ -58,5 +91,6 @@ All four functions are importable from the top-level `pha_plots` namespace.
 - Full type annotations and REST-format docstrings on all public symbols.
 - Unit tests for `normalize_colors` and `get_svg_regions`.
 
-[Unreleased]: https://github.com/PhatnaniLab/phatnani_transcriptome_plots/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/PhatnaniLab/phatnani_transcriptome_plots/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/PhatnaniLab/phatnani_transcriptome_plots/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/PhatnaniLab/phatnani_transcriptome_plots/releases/tag/v0.1.0
